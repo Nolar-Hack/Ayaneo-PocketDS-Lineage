@@ -4,6 +4,8 @@
 /OTA/
 /logs/
 /.claude/
+# SSH key and git identity to push: NEVER commit
+/Account/
 
 # Private repo: the proprietary files (kernel/, vendor/, gboard, ayaneo-apps) ARE kept as a backup.
 # NEVER make this repository public.
