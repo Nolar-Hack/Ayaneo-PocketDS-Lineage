@@ -11,4 +11,4 @@
     OTA/             Full / Incremental packages, and Work/ (Current, Compare) used to make them
     logs/            build, flash and OTA logs
 
-See Customization/README.md for the details.
+See Customization/README.md for the details, and Customization/docs/USAGE.md to set up a new machine or VM, build and publish.
