@@ -56,6 +56,8 @@ final class PartsPrefs {
     /** Own fan curve in place of the Mute and Balance ones: on/off and the percents. */
     static final String FAN_CURVE_ON = "fan_curve_on";
     static final String FAN_CURVE = "fan_curve";
+    /** Cable plugged in: the fan runs at least as in Balance, whatever the profile (as on stock). */
+    static final String FAN_WHILE_CHARGING = "fan_while_charging";
     static final String BRIGHTNESS_LINK = "brightness_link";
 
     // Screens: which screen keeps the controller focus (auto / top / bottom).

@@ -1383,9 +1383,13 @@ public class SectionActivity extends Activity {
         ui.actionRow(apps, "➕", Ui.GREEN, "Add an application",
                 "Pick an app, then its game profile", () -> addAppDialog(prefs, pm));
 
-        ui.section(page, "Fan curve");
+        ui.section(page, "Fan");
         final LinearLayout fan = ui.card(page);
         final SharedPreferences fanPrefs = PartsPrefs.get(this);
+        ui.switchRow(fan, "🔌", Ui.GREEN, "Fan while charging",
+                "With a cable plugged in the fan runs at least as in Balance, whatever the "
+                + "profile, and also follows the battery temperature",
+                PartsPrefs.FAN_WHILE_CHARGING, false);
         ui.switchRow(fan, "🌀", Ui.TEAL, "Own fan curve",
                 "Replaces the Mute and Balance curves. Off and Turbo stay as they are, and the "
                 + "fan is at full speed above 85 °C", PartsPrefs.FAN_CURVE_ON, false);

@@ -66,10 +66,28 @@ class FanController {
         mHandler.post(this::discover);
     }
 
-    /** The mode in force: the user's choice, else the one of the current profile. */
+    /** The mode chosen: the user's choice, else the one of the current profile. */
     String mode() {
         final String chosen = PartsPrefs.get(mContext).getString(PartsPrefs.FAN_MODE, "profile");
         return "profile".equals(chosen) ? mProfiles.get(mProfiles.current()).fan : chosen;
+    }
+
+    /**
+     * "Fan while charging" (as on stock): the battery temperature in degrees while a cable is
+     * plugged in and the option is on, else null. Plugged in rather than charging: once the
+     * charge limit holds, the console is still warm for a while.
+     */
+    private Float chargingBatteryTemp() {
+        if (!PartsPrefs.get(mContext).getBoolean(PartsPrefs.FAN_WHILE_CHARGING, false)) {
+            return null;
+        }
+        final android.content.Intent battery = mContext.registerReceiver(null,
+                new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        if (battery == null
+                || battery.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) == 0) {
+            return null;
+        }
+        return battery.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
     }
 
     /** Applies a new mode at once (the overlay changed it). */
@@ -112,8 +130,18 @@ class FanController {
     };
 
     private void step() {
-        final String mode = mode();
-        final int percent = percentFor(mode, hottestZone(), ownCurve());
+        String mode = mode();
+        float temperature = hottestZone();
+        // Fan while charging: Off and Mute become Balance (Turbo stays), the fan never stops,
+        // and it follows the hottest of the processor and the battery: fast charging heats the
+        // battery while an ECO profile keeps the processor cool.
+        final Float charging = chargingBatteryTemp();
+        if (charging != null) {
+            if (!PerformanceProfiles.FAN_TURBO.equals(mode)) mode = PerformanceProfiles.FAN_BALANCE;
+            temperature = Math.max(temperature, charging);
+        }
+        int percent = percentFor(mode, temperature, ownCurve());
+        if (charging != null) percent = Math.max(percent, MIN_PERCENT_ON);
         final boolean modeChanged = !mode.equals(mLastMode);
         // What the file holds now: a write lost (no root yet, rail power-cycled) is done again.
         final boolean lost = mLastDuty >= 0 && duty() != mLastDuty;
@@ -122,7 +150,8 @@ class FanController {
             // The fan of this console is wired the other way round: 255 stops it, 0 is full speed.
             final int duty = 255 - percent * 255 / 100;
             final boolean written = write(duty);
-            Log.i(TAG, "Fan " + mode + " " + percent + " % at " + hottestZone() + " C: "
+            Log.i(TAG, "Fan " + mode + (charging != null ? " (charging)" : "") + " " + percent
+                    + " % at " + temperature + " C: "
                     + (written ? "written" : "NOT written (no root yet?), will retry")
                     + (lost ? " (the fan file had lost the last value)" : ""));
             // A write that failed is tried again at the next tick.
