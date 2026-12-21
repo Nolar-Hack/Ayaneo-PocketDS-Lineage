@@ -34,6 +34,11 @@ need lz4      "Android build"                         "sudo apt install lz4 | su
 need xsltproc "Android build"                         "sudo apt install xsltproc | sudo pacman -S libxslt"
 echo "Optional (not needed by our builds so far, but listed in the usual Android build requirements)"
 command -v gperf >/dev/null 2>&1 && ok "gperf" || warn "gperf (not required: the builds worked without it)" "sudo apt install gperf | sudo pacman -S gperf"
+echo "Fonts (Java draws the recovery text images: without any font the build fails at 96 %)"
+if (( $(fc-list 2>/dev/null | wc -l) > 0 )); then ok "fonts (fc-list)"
+else bad "no font installed ('Fontconfig head is null' at the end of the build)" \
+        "sudo apt install fonts-dejavu-core | sudo pacman -S ttf-dejavu | or copy external/roboto-fonts/font/*/Roboto-Regular.ttf to ~/.local/share/fonts then fc-cache -f"
+fi
 echo "Only to flash / to extract from the console"
 for t in adb fastboot; do
     command -v "$t" >/dev/null 2>&1 && ok "$t" || warn "$t (flashing and backing up the console)" "sudo apt install android-tools-adb android-tools-fastboot | sudo pacman -S android-tools"

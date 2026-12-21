@@ -245,6 +245,8 @@ run_m() {
     local targets="$*"
     (
         cd "$SRC_DIR"
+        # systemd-run --user needs the user bus: a service (Forge, homelab-ci) does not set it
+        export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
         systemd-run --user --scope --quiet \
             -p MemoryHigh="$MEM_HIGH" -p MemoryMax="$MEM_MAX" \
             -p ManagedOOMSwap=auto -p ManagedOOMMemoryPressure=auto \

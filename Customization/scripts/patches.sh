@@ -34,10 +34,17 @@ patch_files() {   # <project>: its patches, in order
 
 patch_sum() { sha256sum "$1" | cut -d' ' -f1; }
 
-# The files a patch touches (from its own text).
+# The files a patch touches (from its own text). A rename or a copy also gives its source: it has
+# to be put back too, or the patch no longer applies when a project is redone.
 patch_touched() {
-    # (outside any repository: inside one, git only lists the paths under the current directory)
-    git -C / apply --numstat "$(readlink -f "$1")" | awk -F'\t' '{print $3}' | sed 's/.* => //'
+    local p
+    p="$(readlink -f "$1")"
+    # (outside any repository: inside one, git only lists the paths under the current directory;
+    # outside one it lists only the new path of a rename, hence the "rename from" lines)
+    {
+        git -C / apply --numstat "$p" | awk -F'\t' '{print $3}'
+        sed -n 's/^\(rename\|copy\) from //p' "$p"
+    } | sort -u
 }
 
 patch_state_file() {   # <project dir>
@@ -215,10 +222,10 @@ patch_check() {
             fi
         done
         while IFS= read -r p; do
-            if git -C "$t" apply "$p" 2>/tmp/pocketds-check.err; then
+            if git -C "$t" apply "$p" 2>${TMPDIR:-/tmp}/pocketds-check.err; then
                 ok "$proj/$(basename "$p")"
             else
-                warn "$proj/$(basename "$p") does not apply: $(head -1 /tmp/pocketds-check.err)"
+                warn "$proj/$(basename "$p") does not apply: $(head -1 ${TMPDIR:-/tmp}/pocketds-check.err)"
                 bad=1
             fi
         done < <(patch_files "$proj")
