@@ -156,20 +156,24 @@ class SmartPixelsController implements DisplayManager.DisplayListener,
         try {
             final Context displayContext = mContext.createDisplayContext(display);
             final Context windowContext = displayContext.createWindowContext(
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null);
+                    WindowManager.LayoutParams.TYPE_SECURE_SYSTEM_OVERLAY, null);
             final WindowManager windowManager = windowContext.getSystemService(
                     WindowManager.class);
             final PatternView view = new PatternView(windowContext);
             final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.TYPE_SECURE_SYSTEM_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     PixelFormat.TRANSLUCENT);
+            // A trusted overlay (TYPE_SECURE_SYSTEM_OVERLAY, InputMonitor.isTrustedOverlay; the
+            // app runs as system so it may add one): an application overlay that covers the
+            // screen makes Android drop the touches that go through it to other apps, and hides
+            // it on the permission and install screens.
             lp.setTitle("PocketDS Smart Pixels");
             lp.setFitInsetsTypes(0);
             lp.layoutInDisplayCutoutMode =
