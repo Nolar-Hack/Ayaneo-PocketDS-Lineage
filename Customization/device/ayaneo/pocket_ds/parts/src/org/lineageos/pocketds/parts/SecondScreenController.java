@@ -84,6 +84,17 @@ class SecondScreenController implements DisplayManager.DisplayListener {
                         mHandler.postDelayed(() -> updateImeDisplay(), 1500);
                     }
                 }, UserHandle.USER_ALL);
+        // Screen mode (both / top only / bottom only): at once, so that the next field opened
+        // gets its keyboard on a lit screen, and again once the displays have moved.
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Global.getUriFor(SETTING_DUAL_DISPLAY_MODE), false,
+                new ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        updateImeDisplay();
+                        mHandler.postDelayed(() -> updateImeDisplay(), 1500);
+                    }
+                }, UserHandle.USER_ALL);
         findSecondScreen();
     }
 
@@ -112,6 +123,14 @@ class SecondScreenController implements DisplayManager.DisplayListener {
         // after a swap it is the top panel.
         int target = Screens.secondaryDisplayId(mContext);
         if (target == Display.INVALID_DISPLAY) target = mSecondDisplayId;
+        // One screen only: in "top screen only" the bottom display still exists but its panel is
+        // forced off (patches/frameworks/base/0003), so a keyboard sent there was never seen.
+        // The keyboard then stays on the screen of the field (AOSP behaviour), as in "bottom
+        // screen only".
+        if (Settings.Global.getInt(mContext.getContentResolver(), SETTING_DUAL_DISPLAY_MODE,
+                DUAL_DISPLAY_MODE_BOTH) != DUAL_DISPLAY_MODE_BOTH) {
+            target = Display.INVALID_DISPLAY;
+        }
         final String value = Integer.toString(target);
         if (!value.equals(SystemProperties.get(PROP_IME_DISPLAY, ""))) {
             Log.i(TAG, "Keyboard display: " + target);
