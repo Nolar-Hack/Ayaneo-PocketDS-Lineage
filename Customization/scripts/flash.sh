@@ -65,8 +65,10 @@ Options:
                     partitions cannot be duplicated (see "super capacity" in the report).
   --update          Update without reinstalling: flashes only the images that changed since
                     the last flash (compared with the record of that flash), keeps userdata.
-                    Same slot and safety rules as a full flash. The record is rewritten after
-                    every successful flash (default OTA/Work/flashed.sha256).
+                    Same safety rules as a full flash, and only on the slot that was flashed
+                    last (an update installed since switches slots: then a full flash). The
+                    record is rewritten after every successful flash (default
+                    OTA/Work/flashed.sha256, its slot in flashed.sha256.slot).
   --last-flashed FILE  Record of the images on the device (sha256sum format)
   --dry-run         Print commands without executing
   --help            Show this help
@@ -143,7 +145,9 @@ record_flashed() {
     (cd "$IMAGE_DIR" && sha256sum boot.img init_boot.img vendor_boot.img dtbo.img vbmeta.img \
         vbmeta_system.img system.img system_ext.img product.img vendor.img odm.img \
         vendor_dlkm.img system_dlkm.img) > "$LAST_FLASHED.new" && mv "$LAST_FLASHED.new" "$LAST_FLASHED"
-    info "Record of the flashed images updated: $LAST_FLASHED"
+    # the record only describes the slot it was written to
+    echo "$1" > "$LAST_FLASHED.slot"
+    info "Record of the flashed images updated: $LAST_FLASHED (slot $1)"
 }
 
 confirm() {
@@ -391,6 +395,17 @@ flash_fastboot() {
     if [[ "$UPDATE_ONLY" == true ]]; then
         [[ "$WIPE_DATA" == false ]] || die "--update keeps the data: it cannot be combined with --wipe"
         [[ -f "$LAST_FLASHED" ]] || die "No record of the last flash ($LAST_FLASHED): do a full flash first"
+        # The record describes one slot. Another slot (or an update installed since, which writes
+        # the other slot and switches to it) holds other images: a partial flash there would mix
+        # two builds and the device would not boot.
+        local recorded_slot
+        recorded_slot="$(cat "$LAST_FLASHED.slot" 2>/dev/null || true)"
+        if [[ -z "$recorded_slot" ]]; then
+            warn "The record does not say which slot it describes (made by an older flash.sh)"
+            confirm "Only use --update if slot $slot is the one flashed last and no update was installed since."
+        elif [[ "$recorded_slot" != "$slot" ]]; then
+            die "The last flash wrote slot $recorded_slot, this one targets slot $slot (an update installed since switches slots): do a full flash (without --update)"
+        fi
         local kept_raw=() kept_logical=() p
         for p in "${raw_parts[@]}"; do
             image_changed "$p" && kept_raw+=("$p") || info "  Unchanged: $p"
@@ -436,7 +451,7 @@ flash_fastboot() {
         run_cmd fastboot flash "${part}_$slot" "$IMAGE_DIR/$part.img"
     done
 
-    record_flashed
+    record_flashed "$slot"
 
     # fastbootd refuses set_active on the slot that is already active ("Unable to set slot").
     local active_now
